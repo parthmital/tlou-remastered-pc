@@ -55,6 +55,21 @@ def merged_with_base_executable(game):
     return (game / "patch.psarc").is_file() and base_executable(game / "eboot.bin")
 
 
+def player_shader_index(game, update, user, cache):
+    """The shader location index for this copy of the game when the shipped one does not fit it
+    (tools/tlou_shader_index.py), or None. A failure leaves the shipped index in use."""
+    shipped = ROOT / "gow3_pc/shaders/shader_locations_CUSA00552.txt"
+    if not shipped.is_file():
+        return None
+    try:
+        import tlou_shader_index
+        return tlou_shader_index.player_index(game, update, shipped, user, cache)
+    except Exception as error:  # a scan problem must not stop the game
+        print(f"Shader locations: could not check this copy of the game ({error!r}); "
+              "the shipped index is used", flush=True)
+        return None
+
+
 def app_version(folder):
     """APP_VER from the folder's sce_sys/param.sfo, or None."""
     sys.path.insert(0, str(ROOT / "gow3_pc/scripts"))
@@ -854,6 +869,13 @@ def main():
     cache = user / "cache"
     if cache.exists():
         env.setdefault("GOW3_GPU_CACHE_DIR", str(cache.resolve()))
+    # The shader preparation reads the game's shaders where an index says they are, and the shipped
+    # one is for CUSA00552 with update 1.11: another copy gets its own.
+    if (args.boot and env.get("GOW3_SHADER_PREP") == "1" and "GOW3_SHADER_LOCATIONS" not in env
+            and "GOW3_SHADER_LIST" not in env):
+        index = player_shader_index(game, update, user, env.get("GOW3_GPU_CACHE_DIR", cache))
+        if index:
+            env["GOW3_SHADER_LOCATIONS"] = str(index)
     env.setdefault("GOW3_CONFIG", str(user / "tlou.ini"))
     # A draw whose pipeline is still compiling in the background is skipped: the curtain on the
     # title screen and the characters' hair flashed white the first time they were drawn, and the
