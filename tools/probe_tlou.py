@@ -25,7 +25,10 @@ def find_update(game):
     chosen = os.environ.get("TLOU_UPDATE", "")
     if chosen == "0":
         return None
-    candidates = [Path(chosen)] if chosen else [game.parent / (game.name + s) for s in UPDATE_SUFFIXES]
+    # A PKG unpacks to <title id>/uroot, and its update to <title id>-patch/uroot.
+    titles = [game, game.parent] if game.name.lower() == "uroot" else [game]
+    candidates = [Path(chosen)] if chosen else [title.parent / (title.name + s) for title in titles
+                                                for s in UPDATE_SUFFIXES]
     for candidate in candidates:
         for root in (candidate / "uroot", candidate):
             if (root / "eboot.bin").is_file() and (root / "sce_sys/param.sfo").is_file():
